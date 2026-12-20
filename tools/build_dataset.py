@@ -130,10 +130,33 @@ CANONICAL_ZONE_NAMES = {
 		'Eralta': 'La Eralta',
 		'Puente D Pedro': 'Puente Don Pedro'
 	},
+	'03049': {  # Callosa de Segura
+		'Camino Serrana': 'Camino de la Serrana'
+	},
 	'03059': {  # Crevillent
 		'San Antonio Florida': 'San Antonio de la Florida',
-		'La Pla': 'El Plà'
+		'La Pla': 'El Plà',
+		# Two Catastro spellings of one partida, merged at the drivers' request. The label keeps both
+		# because parcels carry either one and search only matches what the name contains
+		'Pelaya': 'La Palaia (Pelaya)',
+		'La Palaia': 'La Palaia (Pelaya)',
+		# One house-number sequence split across both names (1-45A and 66-85 / 45-65, 84 and 86)
+		'Casicas': 'Casicas (Las Casillas)',
+		'Las Casillas': 'Casicas (Las Casillas)'
 	}
+}
+
+# Thoroughfares the type filter drops that are part of a kept zone, mapped to that zone's display
+# name. Only for cases proven by the data: the same name right next to the kept zone, or a planning
+# sector whose road regular maps name after the zone (see docs/datasets.md). Their ids hang from the
+# raw Catastro name, type code included, so they can never collide with a kept zone's ids.
+ABSORBED_THOROUGHFARES = {
+	'03015': {'TR FILIUS': 'Vereda de los Filius'},  # Almoradí
+	'03059': {  # Crevillent
+		'PL INDUSTRIAL I5': 'Portazgo',
+		'PJ RINCON DE LOS PABLOS': 'Rincon de los Pablos'
+	},
+	'03064': {'CL VEREDA DEL POZO': 'Vereda Pozo'}  # Dolores
 }
 
 # Distance-based merging applies ONLY to zones that are two spellings of the SAME place, so
@@ -699,6 +722,7 @@ def build(municipality_code, town_id, town_name, gml_bytes, source_date):
 	sn_records = []  # sin-numero: (zone, x, y, parcel_ref)
 	partidas = set()
 	type_counts = {}
+	absorbed = ABSORBED_THOROUGHFARES.get(municipality_code, {})
 	for addr in addresses:
 		raw_name = None
 		for ref in addr['tn_refs']:
@@ -707,16 +731,22 @@ def build(municipality_code, town_id, town_name, gml_bytes, source_date):
 				break
 		if raw_name is None:
 			continue
-		type_code = rural_type(raw_name)
-		if type_code is None:
-			continue
-		if type_code == 'PL' and not is_rural_pl(raw_name, municipality_code):
-			continue
-		zone = clean_zone(raw_name, type_code)
-		if not zone:
-			continue
-		display = canonical_zone(zone, municipality_code)  # user-facing name (may merge zones)
-		legacy_base = legacy_zone_slug(raw_name, type_code)  # id anchor -- never changes
+		absorbed_zone = absorbed.get(raw_name.strip())
+		if absorbed_zone:
+			type_code = raw_name.strip().split(' ', 1)[0].upper()
+			display = absorbed_zone
+			legacy_base = slugify(raw_name)
+		else:
+			type_code = rural_type(raw_name)
+			if type_code is None:
+				continue
+			if type_code == 'PL' and not is_rural_pl(raw_name, municipality_code):
+				continue
+			zone = clean_zone(raw_name, type_code)
+			if not zone:
+				continue
+			display = canonical_zone(zone, municipality_code)  # user-facing name (may merge zones)
+			legacy_base = legacy_zone_slug(raw_name, type_code)  # id anchor -- never changes
 		if addr['number'] == NO_NUMBER:
 			# Keep S/N points: they are real dwellings with valid coordinates, just no house
 			# number. Each keeps its own position (not averaged with the rest of the zone).

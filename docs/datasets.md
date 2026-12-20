@@ -65,6 +65,28 @@ RD…) are dropped — regular maps already find those. Kept: `PD DS LG CM VR CR
   `PL PINAR DE BONANZA` = 3.34/ha (dropped). Never allow-list a zone whose name already exists under
   another type in the same town (it would perturb existing places, not add missing ones).
 
+### Absorbed thoroughfares (`ABSORBED_THOROUGHFARES`)
+
+Catastro sometimes files part of a kept zone under a thoroughfare the type filter drops: a planning
+sector (`PL INDUSTRIAL I5` is the rest of Crevillent's Portazgo) or the same name under an urban
+type (`PJ RINCON DE LOS PABLOS` next to `PD RINCON DE LOS PABLOS`). The driver then sees a zone with
+a handful of points. `ABSORBED_THOROUGHFARES[muni]` maps such a raw thoroughfare name to the display
+name of the kept zone it belongs to.
+
+**Only list a thoroughfare when the data proves it**, never on a hunch:
+
+- it carries the same name as the kept zone and its points sit right next to it; or
+- regular maps name the road under its points after the kept zone (OSM `Partida Portazgo`).
+
+Sharing a name is not enough: `CL CASTELL VELL` is 2.8 km from `PD CASTELL VELL`, and
+`UR LOS ALMENDROS` 31 km from `CM ALMENDROS LOS`. A sector whose streets have their own names on
+regular maps (industrial estates, coastal urbanisations) stays out: the parcel carries the street.
+
+Absorbed places take `id = {slug of the raw Catastro name, type included}-{number}`
+(`pl-industrial-i5-17`), so they never collide with the kept zone's ids, and they are never merged
+with the kept zone's places: a number present in both is two different houses, which the app
+already presents as a repeated number.
+
 ---
 
 ## 3. Address tiers (how a point becomes a place)
@@ -155,6 +177,11 @@ Where each fix goes:
 | Verified diacritics (proper nouns) | `PROPER_NOUN_ACCENTS` |
 | Per-town display rename / spelling fix / **zone merge** | `CANONICAL_ZONE_NAMES[muni]` (keyed by the cleaned base name) |
 | Distance-merge two spellings of the **same** place | `DISTANCE_MERGE_ZONES[muni]` |
+| A dropped thoroughfare that is part of a kept zone | `ABSORBED_THOROUGHFARES[muni]` (§2) |
+
+**Merging two names that parcels really carry**: search only matches what a place's name contains,
+so a merge that hides one spelling makes those parcels unfindable. Keep both in the label
+(`La Palaia (Pelaya)`, `Casicas (Las Casillas)`), mapping **both** cleaned names to it.
 
 **`DISTANCE_MERGE_ZONES` / the 150 m rule**: only for zones that are two spellings of ONE place.
 Colliding `(zone, number)` points ≤150 m apart merge-average (a duplicate registered under both
@@ -191,8 +218,9 @@ Diff the new `data/<town>.json` against the previously shipped one, per town:
       `san-antonio-florida-*` duplicates); list any.
 - [ ] **0 moved coordinates** on surviving ids — except the merge survivors above.
 - [ ] **0 duplicate ids** in the output.
-- [ ] Every **added** place is a new S/N point, a justified PL/allow-list inclusion, a house of a
-      split number (tier a2, with its plain id retired), or an address Catastro added upstream.
+- [ ] Every **added** place is a new S/N point, a justified PL/allow-list inclusion, an absorbed
+      thoroughfare (§2), a house of a split number (tier a2, with its plain id retired), or an
+      address Catastro added upstream.
 - [ ] When the Catastro source date changed, lost ids and moved coordinates from upstream are
       expected: confirm with the previous builder on the same GML that the builder itself adds none.
 - [ ] Tier (a) numbered records byte-identical (no `ref`, same coords/name/id).
