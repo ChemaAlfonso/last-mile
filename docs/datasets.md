@@ -87,6 +87,46 @@ Absorbed places take `id = {slug of the raw Catastro name, type included}-{numbe
 with the kept zone's places: a number present in both is two different houses, which the app
 already presents as a repeated number.
 
+### How to prove it (dropped-thoroughfare review)
+
+Run when drivers report a zone with too few points. First reviewed on 2026-12-20 over the ten towns
+(48,002 dropped addresses in 3,009 thoroughfares; 86% were streets regular maps already have, or
+unbuilt land). Three public sources, joined per address:
+
+1. **Catastro addresses** — the same INSPIRE GML the builder reads; group by raw thoroughfare name
+   and split into kept / dropped with `rural_type` + `is_rural_pl`.
+2. **Catastro buildings** — `.../INSPIRE/Buildings/03/<code>-<NAME>/A.ES.SDGC.BU.<code>.zip`, file
+   `*.building.gml`. Each `Building` carries `reference` (the 14-char parcel ref, which is the last
+   segment of an address `localId`), `currentUse` and `numberOfDwellings`. Tells a house from a
+   warehouse from a bare plot: many dropped "addresses" are plots.
+3. **OpenStreetMap** via Overpass over the comarca bbox, tiled like `build_routing.py`:
+   `way[highway][name]` with geometry (name of the nearest road within 60 m of each address) and
+   `node[place][name]` (hamlets and localities).
+
+Read a dropped thoroughfare as **part of a kept zone** only when its points sit next to that zone
+and either the name is the same or the map names the road / hamlet after it. Check the house
+numbers too: one sequence split across two names (Casicas 1-45A, 66-85 / Las Casillas 45-65) is the
+same place; two overlapping sequences are different houses and must not be merged.
+
+Limits: OSM is not what drivers use (Google Maps), Crevillent's OSM names are in Valencian so a
+plain name comparison under-matches there, and no source says what is written on a parcel. When the
+data does not settle it, leave the zone out and ask a driver for one real address they cannot find.
+
+**Reviewed and left out on purpose** (do not re-add without new evidence):
+
+| Town | Catastro thoroughfare | Why it stays out |
+|---|---|---|
+| Crevillent | `PL URBANIZABLE RESIDENCIAL` (110), `PL INDUSTRIAL I4` | Around El Raval, but nothing names them after it; mostly plots |
+| Crevillent | `PL INDUSTRIAL GARGANTA` (72) and the other industrial estates | Real estates with their own street names; 1 km from partida La Garganta |
+| Crevillent | `CL CASTELL VELL`, `CL SAN CAYETANO`, `PS ESTACIO` | Same name as a kept zone but 2.5-6 km away |
+| Orihuela | `PL PINAR DE BONANZA` (83), `PL PERI -VEREDA MUDAMIENTO-` (73) | Next to the kept zone, but housing estates with their own streets on the map |
+| Orihuela | `PR SAN PEDRO` (8) | Next to `CM SAN PEDRO`, but a second numbering 60 m away |
+| Granja de Rocamora | `CL GP.1` (31) | Real scattered houses, but Catastro gives no name a driver could search |
+| Callosa de Segura | `PR SERRANA CM` (3) | Continues Camino de la Serrana's numbers but sits 190 m away |
+
+Open driver reports with no explanation in the data: Crevillent **El Raval** (6 points), **La
+Garganta** (3) and **La Moexa** (40) — Catastro has no more addresses under those names.
+
 ---
 
 ## 3. Address tiers (how a point becomes a place)
